@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基于TimeReasoner的洪水预测系统</title>
+    <!-- 引入Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入自定义CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <!-- 引入Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 网站图标 -->
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+    <!-- 页面加载动画样式 -->
+    <style>
+        .loader-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.95);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease-out;
+        }
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #165DFF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .loader-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+<body>
+    <!-- 页面加载动画 -->
+    <div class="loader-container" id="pageLoader">
+        <div class="loader"></div>
+    </div>
+
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-md transition-all duration-300" id="mainNav">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Logo" class="logo-img me-2" width="32" height="32">
+                <span class="fw-bold">TimeReasoner洪水预测系统</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="切换导航">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#about">关于系统</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#features">核心功能</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#tutorial">使用教程</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 返回顶部按钮 -->
+    <button id="backToTop" class="btn btn-primary rounded-full shadow-lg fixed bottom-5 right-5 p-3 opacity-0 transition-opacity duration-300 hover:bg-primary-dark">
+        <i class="fa fa-arrow-up"></i>
+    </button>
+
+    <!-- 主内容区 -->
+    <div class="container mt-5">
+        <!-- 系统标题 -->
+        <div class="text-center mb-8 animate-fade-in">
+            <h1 class="display-4 text-primary mb-3">基于TimeReasoner的洪水预测系统</h1>
+            <p class="text-muted lead">利用大语言模型的时序推理能力实现精准洪水预测</p>
+            <!-- 数据概览卡片 -->
+                <div class="mt-6 d-flex justify-content-center flex-wrap gap-4">
+                    <div class="stat-card p-4 rounded-lg shadow-md transform transition-all hover:shadow-lg hover:-translate-y-1" data-target="125">
+                        <div class="text-3xl text-white font-bold counter" id="stationCount">0</div>
+                        <div class="text-sm text-white">监测站点</div>
+                    </div>
+                    <div class="stat-card p-4 rounded-lg shadow-md transform transition-all hover:shadow-lg hover:-translate-y-1" data-target="8452">
+                        <div class="text-3xl text-white font-bold counter" id="predictionCount">0</div>
+                        <div class="text-sm text-white">预测次数</div>
+                    </div>
+                    <div class="stat-card p-4 rounded-lg shadow-md transform transition-all hover:shadow-lg hover:-translate-y-1" data-target="92">
+                        <div class="text-3xl text-white font-bold counter" id="accuracyRate">0</div>
+                        <div class="text-sm text-white">预测准确率</div>
+                    </div>
+                </div>
+        </div>
+
+        <!-- 预测表单 -->
+        <div class="row justify-content-center mb-10">
+            <div class="col-md-8">
+                <div class="card shadow-lg border-primary rounded-lg overflow-hidden transform transition-all hover:scale-[1.01] bg-gradient-to-br from-white to-blue-50">
+                    <div class="card-header bg-gradient-to-r from-primary to-primary-dark text-white">
+                        <h2 class="h4 mb-0">洪水预测参数设置</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center mb-4">
+                            <a href="/stations" class="text-primary hover:underline text-sm">
+                                <i class="fa fa-cog mr-1"></i> 管理站点名称
+                            </a>
+                        </div>
+                        <!-- 简化表单，不依赖JavaScript处理提交 -->
+                        <form method="POST" action="/predict" enctype="multipart/form-data" id="predictionForm">
+                            <!-- 站点ID -->
+                            <div class="mb-4">
+                                <label for="station_id" class="form-label">监测站点ID</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-primary-light text-primary">
+                                        <i class="fa fa-map-marker"></i>
+                                    </span>
+                                    <input type="text" class="form-control" id="station_id" name="station_id" value="1001" placeholder="请输入水文监测站点ID">
+                                    <div class="invalid-feedback">请输入有效的站点ID</div>
+                                </div>
+                                <div class="form-text text-muted mt-1">
+                                    当前站点: <span id="current-station-name" class="text-primary font-medium">长江武汉站</span>
+                                </div>
+                            </div>
+
+                            <!-- 历史数据长度 -->
+                            <div class="mb-4">
+                                <label for="look_back" class="form-label">历史数据天数</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-primary-light text-primary">
+                                        <i class="fa fa-calendar"></i>
+                                    </span>
+                                    <select class="form-select" id="look_back" name="look_back">
+                                        <option value="30">30天</option>
+                                        <option value="60">60天</option>
+                                        <option value="90" selected>90天</option>
+                                        <option value="180">180天</option>
+                                        <option value="365">365天</option>
+                                    </select>
+                                </div>
+                                <div class="form-text">选择用于预测的历史数据时长</div>
+                            </div>
+
+                            <!-- 预测天数 -->
+                            <div class="mb-4">
+                                <label for="pred_days" class="form-label">预测天数</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-primary-light text-primary">
+                                        <i class="fa fa-clock-o"></i>
+                                    </span>
+                                    <select class="form-select" id="pred_days" name="pred_days">
+                                        <option value="3">3天</option>
+                                        <option value="7" selected>7天</option>
+                                        <option value="14">14天</option>
+                                        <option value="30">30天</option>
+                                    </select>
+                                </div>
+                                <div class="form-text">选择需要预测的未来天数</div>
+                            </div>
+
+                            <!-- 数据上传 -->
+                            <div class="mb-5">
+                                <label for="data_file" class="form-label">上传历史数据文件 (可选)</label>
+                                <div class="input-group">
+                                    <input type="file" class="form-control" id="data_file" name="data_file" accept=".csv">
+                                    <button type="button" class="btn btn-outline-secondary" id="clearFile">清除</button>
+                                </div>
+                                <div class="form-text">
+                                    上传CSV格式的历史数据文件，包含date,water_level,rainfall,temperature列<br>
+                                    如不上传，系统将使用模拟数据进行演示
+                                </div>
+                                <div id="filePreview" class="mt-2 p-2 bg-light rounded border border-dashed border-gray-300 hidden">
+                                    <div class="d-flex items-center">
+                                        <i class="fa fa-file-text-o text-primary mr-2"></i>
+                                        <span id="fileName" class="text-sm truncate flex-grow"></span>
+                                        <span id="fileSize" class="text-xs text-gray-500 ml-2"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 为了简化测试，暂时移除预测算法选择 -->
+
+                            <!-- 提交按钮 - 简单版本，不使用JavaScript -->
+                            <div class="text-center">
+                                <input type="submit" value="开始预测" class="btn btn-primary btn-lg px-8 py-3">
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 核心功能 -->
+        <div id="features" class="mt-12">
+            <h2 class="text-2xl font-bold text-primary mb-6 text-center">核心功能</h2>
+            <div class="row g-4">
+                <div class="col-md-4 feature-card">
+                    <div class="card h-100 bg-white rounded-lg shadow-md p-5 transform transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="w-12 h-12 rounded-full bg-primary-light flex items-center justify-center mb-4">
+                            <i class="fa fa-line-chart text-primary text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">多步预测</h3>
+                        <p class="text-gray-600">基于TimeReasoner的时序推理能力，提供精准的洪水水位多步预测，支持3-30天的预测范围。</p>
+                    </div>
+                </div>
+                <div class="col-md-4 feature-card">
+                    <div class="card h-100 bg-white rounded-lg shadow-md p-5 transform transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="w-12 h-12 rounded-full bg-primary-light flex items-center justify-center mb-4">
+                            <i class="fa fa-thermometer-three-quarters text-primary text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">风险评估</h3>
+                        <p class="text-gray-600">综合考虑水位、降雨量、温度等多维度因素，提供洪水风险等级评估和预警建议。</p>
+                    </div>
+                </div>
+                <div class="col-md-4 feature-card">
+                    <div class="card h-100 bg-white rounded-lg shadow-md p-5 transform transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="w-12 h-12 rounded-full bg-primary-light flex items-center justify-center mb-4">
+                            <i class="fa fa-bar-chart text-primary text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">可视化展示</h3>
+                        <p class="text-gray-600">提供丰富的数据可视化效果，直观展示预测结果、风险分布和历史趋势对比。</p>
+                    </div>
+                </div>
+                <div class="col-md-4 feature-card">
+                    <div class="card h-100 bg-white rounded-lg shadow-md p-5 transform transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="w-12 h-12 rounded-full bg-primary-light flex items-center justify-center mb-4">
+                            <i class="fa fa-cogs text-primary text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">多种算法</h3>
+                        <p class="text-gray-600">支持一次推理、分离推理和滚动推理三种预测策略，适应不同场景需求。</p>
+                    </div>
+                </div>
+                <div class="col-md-4 feature-card">
+                    <div class="card h-100 bg-white rounded-lg shadow-md p-5 transform transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="w-12 h-12 rounded-full bg-primary-light flex items-center justify-center mb-4">
+                            <i class="fa fa-upload text-primary text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">数据导入</h3>
+                        <p class="text-gray-600">支持用户上传自定义CSV数据文件，也可使用系统模拟数据进行预测演示。</p>
+                    </div>
+                </div>
+                <div class="col-md-4 feature-card">
+                    <div class="card h-100 bg-white rounded-lg shadow-md p-5 transform transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="w-12 h-12 rounded-full bg-primary-light flex items-center justify-center mb-4">
+                            <i class="fa fa-download text-primary text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">结果导出</h3>
+                        <p class="text-gray-600">支持将预测结果导出为CSV文件，方便进一步分析和决策支持。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 关于系统 -->
+        <div id="about" class="mt-12 bg-gradient-to-br from-blue-50 to-white p-6 rounded-lg shadow-sm">
+            <h2 class="text-2xl font-bold text-primary mb-6">关于TimeReasoner洪水预测系统</h2>
+            <div class="row mt-3">
+                <div class="col-md-6">
+                    <p class="mb-4">TimeReasoner是一个基于大语言模型的时序推理框架，将时间序列预测问题转化为条件推理任务。本系统将TimeReasoner应用于洪水预测领域，利用其强大的时序推理能力，提供精准的洪水预测和风险评估。</p>
+                    <p class="mb-4">系统特点：</p>
+                    <ul class="list-unstyled">
+                        <li class="mb-2 d-flex items-start">
+                            <i class="fa fa-check-circle text-primary mt-1 mr-2"></i>
+                            <span>基于最新的大语言模型技术，具备多步推理能力</span>
+                        </li>
+                        <li class="mb-2 d-flex items-start">
+                            <i class="fa fa-check-circle text-primary mt-1 mr-2"></i>
+                            <span>支持多种预测策略：一次推理、分离推理、滚动推理</span>
+                        </li>
+                        <li class="mb-2 d-flex items-start">
+                            <i class="fa fa-check-circle text-primary mt-1 mr-2"></i>
+                            <span>结合水文数据与气象数据进行综合分析</span>
+                        </li>
+                        <li class="mb-2 d-flex items-start">
+                            <i class="fa fa-check-circle text-primary mt-1 mr-2"></i>
+                            <span>提供直观的风险等级评估和可视化展示</span>
+                        </li>
+                        <li class="mb-2 d-flex items-start">
+                            <i class="fa fa-check-circle text-primary mt-1 mr-2"></i>
+                            <span>支持用户上传自有数据或使用模拟数据进行预测</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <div class="rounded-lg overflow-hidden shadow-md">
+                        <img src="{{ url_for('static', filename='img/system_diagram.svg') }}" alt="系统架构图" class="img-fluid">
+                    </div>
+                    <div class="mt-4 bg-white p-4 rounded-lg shadow-sm">
+                        <h4 class="font-semibold text-primary mb-2">技术栈</h4>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="badge bg-primary-light text-primary px-3 py-1 rounded-full">Python</span>
+                            <span class="badge bg-primary-light text-primary px-3 py-1 rounded-full">Flask</span>
+                            <span class="badge bg-primary-light text-primary px-3 py-1 rounded-full">Bootstrap 5</span>
+                            <span class="badge bg-primary-light text-primary px-3 py-1 rounded-full">Chart.js</span>
+                            <span class="badge bg-primary-light text-primary px-3 py-1 rounded-full">大语言模型</span>
+                            <span class="badge bg-primary-light text-primary px-3 py-1 rounded-full">时序推理</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 使用教程 -->
+        <div id="tutorial" class="mt-12">
+            <h2 class="text-2xl font-bold text-primary mb-6">使用教程</h2>
+            <div class="row">
+                <div class="col-lg-8">
+                    <div class="tutorial-steps">
+                        <div class="step-item p-4 mb-4 rounded-lg bg-white shadow-sm border-l-4 border-primary">
+                            <div class="step-number bg-primary text-white rounded-full w-8 h-8 flex items-center justify-center float-left mr-3">1</div>
+                            <div class="step-content">
+                                <h4 class="font-semibold">输入基本参数</h4>
+                                <ul class="ml-6 mt-2">
+                                    <li>填写水文监测站点ID</li>
+                                    <li>选择用于预测的历史数据时长</li>
+                                    <li>选择需要预测的未来天数</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="step-item p-4 mb-4 rounded-lg bg-white shadow-sm border-l-4 border-primary">
+                            <div class="step-number bg-primary text-white rounded-full w-8 h-8 flex items-center justify-center float-left mr-3">2</div>
+                            <div class="step-content">
+                                <h4 class="font-semibold">数据选择</h4>
+                                <ul class="ml-6 mt-2">
+                                    <li>可选：上传CSV格式的历史数据文件</li>
+                                    <li>CSV文件应包含：日期(date)、水位(water_level)、降雨量(rainfall)和温度(temperature)</li>
+                                    <li>如不上传，系统将使用模拟数据进行演示</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="step-item p-4 rounded-lg bg-white shadow-sm border-l-4 border-primary">
+                            <div class="step-number bg-primary text-white rounded-full w-8 h-8 flex items-center justify-center float-left mr-3">3</div>
+                            <div class="step-content">
+                                <h4 class="font-semibold">获取预测结果</h4>
+                                <ul class="ml-6 mt-2">
+                                    <li>点击"开始预测"按钮</li>
+                                    <li>系统将显示预测结果页面，包含水位预测图表、风险评估等信息</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="bg-primary-light rounded-lg p-5">
+                        <h4 class="text-primary font-bold mb-3">快速入门指南</h4>
+                        <p class="text-gray-600 mb-4">只需三步，即可获取精准的洪水预测结果。系统支持多种参数组合，满足不同场景的预测需求。</p>
+                        <a href="/" class="btn btn-primary w-100">
+                            <i class="fa fa-play-circle mr-2"></i>立即开始预测
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 高级可视化功能 -->
+    <div id="advanced-visualization" class="mt-12 py-8 bg-gradient-to-b from-white to-blue-50">
+        <div class="container">
+            <h2 class="text-3xl font-bold text-primary mb-8 text-center">高级可视化分析</h2>
+            <p class="text-center text-gray-600 mb-10 max-w-3xl mx-auto">探索更深入的数据洞察和交互式分析工具，帮助您做出更明智的防洪决策</p>
+            
+            <!-- 高级图表展示区 -->
+            <div class="row mb-10">
+                <div class="col-12 mb-6">
+                    <div class="card shadow-lg rounded-lg overflow-hidden">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">水位预测趋势分析</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" style="height: 400px;">
+                                <canvas id="waterLevelChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 两列布局：算法对比和风险热图 -->
+            <div class="row mb-10">
+                <div class="col-lg-6 mb-6">
+                    <div class="card shadow-lg rounded-lg overflow-hidden h-100">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">算法性能对比</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" style="height: 300px;">
+                                <canvas id="algorithmComparisonChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6 mb-6">
+                    <div class="card shadow-lg rounded-lg overflow-hidden h-100">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">洪水风险热图</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="riskHeatmap" class="h-300"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 时间序列分析和数据探索 -->
+            <div class="row mb-10">
+                <div class="col-lg-6 mb-6">
+                    <div class="card shadow-lg rounded-lg overflow-hidden h-100">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">时间序列分析</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="timeSeriesAnalysis"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6 mb-6">
+                    <div class="card shadow-lg rounded-lg overflow-hidden h-100">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">数据探索工具</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="dataExplorer"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 深度分析面板 -->
+            <div class="row mb-10">
+                <div class="col-12">
+                    <div class="card shadow-lg rounded-lg overflow-hidden">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">深度分析面板</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="deepAnalysisPanel"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 数据导出功能 -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card shadow-lg rounded-lg overflow-hidden">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h4 mb-0">数据导出</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="dataExport"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- 引入Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入自定义JS -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <!-- 引入预测请求处理脚本 -->
+    <script src="/static/script.js"></script>
+    <!-- 引入高级可视化JS -->
+    <script src="{{ url_for('static', filename='js/advanced-visualization.js') }}"></script>
+    <!-- 站点信息脚本 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 获取并显示当前站点名称
+            fetch('/api/stations')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const stationId = document.getElementById('station_id').value;
+                        if (data.stations[stationId]) {
+                            document.getElementById('current-station-name').textContent = data.stations[stationId];
+                        }
+                    }
+                })
+                .catch(error => console.error('获取站点信息失败:', error));
+        });
+    </script>
+    <!-- 页面特定JS -->
+    <script>
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 页面加载动画
+            setTimeout(function() {
+                const loader = document.getElementById('pageLoader');
+                if (loader) {
+                    loader.classList.add('loader-hidden');
+                    setTimeout(() => {
+                        loader.style.display = 'none';
+                    }, 500);
+                }
+            }, 800);
+            
+            // 数字增长动画
+            const counters = document.querySelectorAll('.counter');
+            counters.forEach(counter => {
+                const target = parseInt(counter.parentElement.dataset.target);
+                const duration = 2000; // 动画持续时间
+                const stepTime = 20; // 每步时间间隔
+                const totalSteps = duration / stepTime;
+                const stepValue = target / totalSteps;
+                let currentValue = 0;
+                
+                const updateCounter = () => {
+                    currentValue += stepValue;
+                    if (currentValue >= target) {
+                        counter.textContent = target;
+                        // 对于特定ID添加格式化
+                        if (counter.id === 'predictionCount') {
+                            counter.textContent = target.toLocaleString();
+                        } else if (counter.id === 'accuracyRate') {
+                            counter.textContent = target + '%';
+                        }
+                    } else {
+                        counter.textContent = Math.floor(currentValue);
+                        if (counter.id === 'predictionCount') {
+                            counter.textContent = Math.floor(currentValue).toLocaleString();
+                        } else if (counter.id === 'accuracyRate') {
+                            counter.textContent = Math.floor(currentValue) + '%';
+                        }
+                        requestAnimationFrame(updateCounter);
+                    }
+                };
+                
+                // 当元素进入视口时开始动画
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            updateCounter();
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                });
+                
+                observer.observe(counter);
+            });
+            
+            // 文件上传预览和清除功能
+            const fileInput = document.getElementById('data_file');
+            const filePreview = document.getElementById('filePreview');
+            const fileName = document.getElementById('fileName');
+            const fileSize = document.getElementById('fileSize');
+            const clearFile = document.getElementById('clearFile');
+            
+            if (fileInput && filePreview && fileName && fileSize && clearFile) {
+                fileInput.addEventListener('change', function(e) {
+                    if (e.target.files && e.target.files[0]) {
+                        const file = e.target.files[0];
+                        fileName.textContent = file.name;
+                        fileSize.textContent = formatFileSize(file.size);
+                        filePreview.classList.remove('hidden');
+                    }
+                });
+                
+                clearFile.addEventListener('click', function() {
+                    fileInput.value = '';
+                    filePreview.classList.add('hidden');
+                    fileName.textContent = '';
+                    fileSize.textContent = '';
+                });
+            }
+            
+            // 表单提交验证
+            const predictionForm = document.getElementById('predictionForm');
+            if (predictionForm) {
+                predictionForm.addEventListener('submit', function(e) {
+                    const stationId = document.getElementById('station_id').value;
+                    if (!stationId || isNaN(stationId)) {
+                        e.preventDefault();
+                        const input = document.getElementById('station_id');
+                        input.classList.add('is-invalid');
+                        setTimeout(() => {
+                            input.classList.remove('is-invalid');
+                        }, 3000);
+                    }
+                });
+            }
+            
+            // 预测方法选择卡片交互
+            const methodCards = document.querySelectorAll('[id^="method"]');
+            methodCards.forEach(card => {
+                card.addEventListener('click', function() {
+                    const radio = this.querySelector('input[type="radio"]');
+                    if (radio) {
+                        radio.checked = true;
+                    }
+                });
+            });
+            
+            // 返回顶部按钮
+            const backToTopButton = document.getElementById('backToTop');
+            if (backToTopButton) {
+                window.addEventListener('scroll', function() {
+                    if (window.pageYOffset > 300) {
+                        backToTopButton.style.opacity = '1';
+                    } else {
+                        backToTopButton.style.opacity = '0';
+                    }
+                });
+                
+                backToTopButton.addEventListener('click', function() {
+                    window.scrollTo({
+                        top: 0,
+                        behavior: 'smooth'
+                    });
+                });
+            }
+            
+            // 滚动动画
+            const featureCards = document.querySelectorAll('.feature-card');
+            const stepItems = document.querySelectorAll('.step-item');
+            
+            const animateOnScroll = (elements) => {
+                elements.forEach(element => {
+                    const observer = new IntersectionObserver((entries) => {
+                        entries.forEach(entry => {
+                            if (entry.isIntersecting) {
+                                entry.target.classList.add('animate-fade-in');
+                                observer.unobserve(entry.target);
+                            }
+                        });
+                    }, { threshold: 0.1 });
+                    
+                    observer.observe(element);
+                });
+            };
+            
+            animateOnScroll(featureCards);
+            animateOnScroll(stepItems);
+        });
+        
+        // 文件大小格式化函数
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            else if (bytes < 1048576) return (bytes / 1024).toFixed(2) + ' KB';
+            else return (bytes / 1048576).toFixed(2) + ' MB';
+        }
+    </script>
+</body>
+</html>

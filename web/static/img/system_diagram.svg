@@ -1,0 +1,109 @@
+<svg width="800" height="500" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景 -->
+  <rect width="800" height="500" fill="#f8f9fa" rx="10" ry="10"/>
+  
+  <!-- 标题 -->
+  <text x="400" y="40" font-family="Arial, sans-serif" font-size="24" font-weight="bold" text-anchor="middle" fill="#0d6efd">
+    TimeReasoner洪水预测系统架构
+  </text>
+  
+  <!-- 数据源模块 -->
+  <rect x="50" y="80" width="200" height="100" rx="8" ry="8" fill="#e7f1ff" stroke="#0d6efd" stroke-width="2"/>
+  <text x="150" y="120" font-family="Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#0d6efd">
+    数据采集层
+  </text>
+  <text x="150" y="150" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    历史水位数据
+  </text>
+  <text x="150" y="170" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    降雨量数据
+  </text>
+  <text x="150" y="190" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    温度数据
+  </text>
+  
+  <!-- 预处理模块 -->
+  <rect x="50" y="250" width="200" height="80" rx="8" ry="8" fill="#e7f1ff" stroke="#0d6efd" stroke-width="2"/>
+  <text x="150" y="280" font-family="Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#0d6efd">
+    数据预处理
+  </text>
+  <text x="150" y="305" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    数据清洗 | 特征提取 | 标准化
+  </text>
+  
+  <!-- TimeReasoner核心模块 -->
+  <rect x="350" y="100" width="300" height="180" rx="8" ry="8" fill="#0d6efd" stroke="#0d6efd" stroke-width="2"/>
+  <text x="500" y="130" font-family="Arial, sans-serif" font-size="22" font-weight="bold" text-anchor="middle" fill="white">
+    TimeReasoner核心引擎
+  </text>
+  <text x="500" y="160" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="white">
+    大语言模型时序推理
+  </text>
+  <text x="500" y="185" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="white">
+    一次推理 / 分离推理 / 滚动推理
+  </text>
+  <text x="500" y="210" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="white">
+    多模态提示工程
+  </text>
+  <text x="500" y="235" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="white">
+    时间特征分析
+  </text>
+  
+  <!-- 预测结果模块 -->
+  <rect x="50" y="380" width="200" height="80" rx="8" ry="8" fill="#e7f1ff" stroke="#0d6efd" stroke-width="2"/>
+  <text x="150" y="410" font-family="Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#0d6efd">
+    预测结果生成
+  </text>
+  <text x="150" y="435" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    水位预测 | 风险评估 | 置信区间
+  </text>
+  
+  <!-- Web界面模块 -->
+  <rect x="350" y="330" width="300" height="130" rx="8" ry="8" fill="#e7f1ff" stroke="#0d6efd" stroke-width="2"/>
+  <text x="500" y="360" font-family="Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#0d6efd">
+    Web交互界面
+  </text>
+  <text x="500" y="385" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    参数配置 | 数据上传 | 可视化展示
+  </text>
+  <text x="500" y="410" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#495057">
+    结果下载 | 风险预警
+  </text>
+  
+  <!-- 箭头连接 -->
+  <!-- 数据源到预处理 -->
+  <line x1="150" y1="180" x2="150" y2="250" stroke="#0d6efd" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="150,250 145,240 155,240" fill="#0d6efd"/>
+  
+  <!-- 预处理到核心引擎 -->
+  <path d="M250,290 Q350,290 350,190" fill="none" stroke="#0d6efd" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="350,190 340,185 340,195" fill="#0d6efd"/>
+  
+  <!-- 核心引擎到预测结果 -->
+  <path d="M350,280 Q200,280 150,380" fill="none" stroke="#0d6efd" stroke-width="2"/>
+  <polygon points="150,380 145,370 155,370" fill="#0d6efd"/>
+  
+  <!-- 核心引擎到Web界面 -->
+  <line x1="500" y1="280" x2="500" y2="330" stroke="#0d6efd" stroke-width="2"/>
+  <polygon points="500,330 495,320 505,320" fill="#0d6efd"/>
+  
+  <!-- 预测结果到Web界面 -->
+  <line x1="250" y1="420" x2="350" y2="420" stroke="#0d6efd" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="350,420 340,415 340,425" fill="#0d6efd"/>
+  
+  <!-- 图例 -->
+  <rect x="600" y="80" width="150" height="100" rx="5" ry="5" fill="white" stroke="#ddd" stroke-width="1"/>
+  <text x="675" y="100" font-family="Arial, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#495057">
+    图例
+  </text>
+  <line x1="620" y1="120" x2="640" y2="120" stroke="#0d6efd" stroke-width="2"/>
+  <polygon points="640,120 635,115 635,125" fill="#0d6efd"/>
+  <text x="700" y="123" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" fill="#495057">
+    主要流程
+  </text>
+  <line x1="620" y1="145" x2="640" y2="145" stroke="#0d6efd" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="640,145 635,140 635,150" fill="#0d6efd"/>
+  <text x="700" y="148" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" fill="#495057">
+    数据流向
+  </text>
+</svg>

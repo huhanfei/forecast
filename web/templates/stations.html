@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>站点管理 - 基于TimeReasoner的洪水预测系统</title>
+    <!-- 引入Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入自定义CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <!-- 网站图标 -->
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+    <style>
+        .station-form-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .station-form-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+        .notification {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 9999;
+            padding: 15px 20px;
+            border-radius: 5px;
+            color: white;
+            font-weight: 500;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .notification.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        .notification.success {
+            background-color: #198754;
+        }
+        .notification.error {
+            background-color: #dc3545;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- 页面加载动画 -->
+    <div class="page-loader">
+        <div class="loader-container text-center">
+            <div class="loader"></div>
+            <p class="mt-4 text-primary font-medium">加载站点管理页面...</p>
+        </div>
+    </div>
+
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-md transition-all duration-300">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center fw-bold text-white transition-transform duration-300 hover:scale-105" href="/">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" width="32" height="32" alt="Logo" class="logo-img me-2">
+                TimeReasoner <span class="text-sm fw-normal">洪水预测系统</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link transition-all duration-200 hover:bg-primary-dark px-3 py-2 rounded" href="/">
+                            <i class="fa fa-home mr-1"></i> 首页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active bg-white/10 border-b-2 border-white px-3 py-2 rounded" href="#stations" aria-current="page">
+                            <i class="fa fa-map-marker mr-1"></i> 站点管理
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="container mt-5">
+        <!-- 通知提示 -->
+        <div id="notification" class="notification"></div>
+
+        <!-- 返回顶部按钮 -->
+        <button id="backToTop" class="btn btn-primary rounded-full shadow-lg fixed bottom-5 right-5 z-40 opacity-0 transition-all duration-300 p-3">
+            <i class="fa fa-arrow-up"></i>
+        </button>
+
+        <!-- 站点管理标题 -->
+        <div class="text-center mb-8 animate-fade-in">
+            <h1 class="display-5 text-primary mb-3">监测站点管理</h1>
+            <p class="text-muted">您可以在此页面查看和修改所有监测站点的名称</p>
+        </div>
+
+        <!-- 站点列表和编辑表单 -->
+        <div class="row justify-content-center mb-10">
+            <div class="col-md-8">
+                <!-- 编辑站点名称表单 -->
+                <div class="card shadow-lg border-primary rounded-lg overflow-hidden mb-6 station-form-card">
+                    <div class="card-header bg-gradient-to-r from-primary to-primary-dark text-white">
+                        <h2 class="h4 mb-0">修改站点名称</h2>
+                    </div>
+                    <div class="card-body">
+                        <form id="editStationForm">
+                            <!-- 站点ID选择 -->
+                            <div class="mb-4">
+                                <label for="station_id" class="form-label">监测站点ID</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-primary-light text-primary">
+                                        <i class="fa fa-id-card"></i>
+                                    </span>
+                                    <select class="form-select" id="station_id" name="station_id">
+                                        {% for station_id, station_name in stations.items() %}
+                                        <option value="{{ station_id }}">{{ station_id }} - {{ station_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- 站点名称 -->
+                            <div class="mb-5">
+                                <label for="station_name" class="form-label">新站点名称</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-primary-light text-primary">
+                                        <i class="fa fa-pencil"></i>
+                                    </span>
+                                    <input type="text" class="form-control" id="station_name" name="station_name" placeholder="请输入新的站点名称" value="{{ stations['1001'] }}">
+                                </div>
+                            </div>
+
+                            <!-- 提交按钮 -->
+                            <div class="text-center">
+                                <button type="submit" class="btn btn-primary btn-lg px-6 py-2">
+                                    <i class="fa fa-save mr-1"></i> 保存修改
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 站点列表 -->
+                <div class="card shadow-lg border-primary rounded-lg overflow-hidden animate-fade-in">
+                    <div class="card-header bg-gradient-to-r from-primary to-primary-dark text-white">
+                        <h2 class="h4 mb-0">所有监测站点</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-bordered">
+                                <thead class="table-primary sticky-top">
+                                    <tr>
+                                        <th class="text-center">站点ID</th>
+                                        <th class="text-center">站点名称</th>
+                                        <th class="text-center">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for station_id, station_name in stations.items() %}
+                                    <tr class="animate-row hover:bg-blue-50 transition-colors duration-150">
+                                        <td class="text-center font-medium">{{ station_id }}</td>
+                                        <td class="text-center">{{ station_name }}</td>
+                                        <td class="text-center">
+                                            <button class="btn btn-outline-primary btn-sm edit-btn" data-id="{{ station_id }}" data-name="{{ station_name }}">
+                                                <i class="fa fa-edit mr-1"></i> 编辑
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- 引入自定义JS -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+    <!-- 站点管理页面脚本 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 页面加载动画
+            setTimeout(function() {
+                document.querySelector('.page-loader').style.opacity = '0';
+                setTimeout(function() {
+                    document.querySelector('.page-loader').style.display = 'none';
+                }, 500);
+            }, 500);
+
+            // 返回顶部按钮
+            const backToTopButton = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                if (window.scrollY > 300) {
+                    backToTopButton.style.opacity = '1';
+                } else {
+                    backToTopButton.style.opacity = '0';
+                }
+            });
+            backToTopButton.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+
+            // 站点ID选择变化时更新站点名称输入框
+            document.getElementById('station_id').addEventListener('change', function() {
+                const stationId = this.value;
+                fetch('/api/stations')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'success' && data.stations[stationId]) {
+                            document.getElementById('station_name').value = data.stations[stationId];
+                        }
+                    })
+                    .catch(error => console.error('获取站点信息失败:', error));
+            });
+
+            // 编辑按钮点击事件
+            document.querySelectorAll('.edit-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const stationId = this.getAttribute('data-id');
+                    const stationName = this.getAttribute('data-name');
+                    
+                    document.getElementById('station_id').value = stationId;
+                    document.getElementById('station_name').value = stationName;
+                    
+                    // 滚动到表单位置
+                    document.querySelector('.station-form-card').scrollIntoView({ behavior: 'smooth' });
+                });
+            });
+
+            // 表单提交事件
+            document.getElementById('editStationForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const stationId = document.getElementById('station_id').value;
+                const stationName = document.getElementById('station_name').value.trim();
+                
+                if (!stationName) {
+                    showNotification('站点名称不能为空', 'error');
+                    return;
+                }
+                
+                // 发送更新请求
+                fetch('/api/stations/update', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        station_id: stationId,
+                        station_name: stationName
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        showNotification('站点名称更新成功', 'success');
+                        // 刷新页面以显示更新后的站点信息
+                        setTimeout(function() {
+                            location.reload();
+                        }, 1500);
+                    } else {
+                        showNotification(data.message || '站点名称更新失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('更新站点名称时出错:', error);
+                    showNotification('更新站点名称时发生错误', 'error');
+                });
+            });
+
+            // 显示通知函数
+            function showNotification(message, type) {
+                const notification = document.getElementById('notification');
+                notification.textContent = message;
+                notification.className = `notification ${type}`;
+                
+                // 显示通知
+                setTimeout(() => {
+                    notification.classList.add('show');
+                }, 10);
+                
+                // 3秒后隐藏通知
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>

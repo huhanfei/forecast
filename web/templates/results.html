@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>预测结果 - 基于TimeReasoner的洪水预测系统</title>
+    <!-- 引入Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入自定义CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <!-- 网站图标 -->
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+</head>
+<body class="bg-gray-50">
+    <!-- 页面加载动画 -->
+    <div class="page-loader">
+        <div class="loader-container text-center">
+            <div class="loader"></div>
+            <p class="mt-4 text-primary font-medium">加载预测结果...</p>
+        </div>
+    </div>
+
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-md transition-all duration-300">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center fw-bold text-white transition-transform duration-300 hover:scale-105" href="/">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" width="32" height="32" alt="Logo" class="logo-img me-2">
+                TimeReasoner <span class="text-sm fw-normal">洪水预测系统</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link transition-all duration-200 hover:bg-primary-dark px-3 py-2 rounded" href="/">
+                            <i class="fa fa-home mr-1"></i> 首页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active bg-white/10 border-b-2 border-white px-3 py-2 rounded" href="#results" aria-current="page">
+                            <i class="fa fa-bar-chart mr-1"></i> 预测结果
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link transition-all duration-200 hover:bg-primary-dark px-3 py-2 rounded" href="#summary">
+                            <i class="fa fa-exclamation-triangle mr-1"></i> 风险总结
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="container mt-5">
+        <!-- 返回顶部按钮 -->
+        <button id="backToTop" class="btn btn-primary rounded-full shadow-lg fixed bottom-5 right-5 z-40 opacity-0 transition-all duration-300 p-3">
+            <i class="fa fa-arrow-up"></i>
+        </button>
+
+        <!-- 预测信息卡片 -->
+        <div class="mb-6 animate-fade-in">
+            <div class="card shadow-lg hover-scale overflow-hidden">
+                <div class="card-header bg-gradient-to-r from-primary to-info text-white">
+                    <h4 class="card-title mb-0">
+                        <i class="fa fa-info-circle mr-2"></i>预测信息概览
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-4">
+                            <div class="info-card p-4 bg-blue-50 rounded-lg border border-blue-100 transition-all duration-300 hover:shadow-md">
+                                <div class="info-icon bg-primary text-white w-12 h-12 rounded-full flex items-center justify-center mb-3">
+                                    <i class="fa fa-map-marker fa-2x"></i>
+                                </div>
+                                <h5 class="text-sm text-gray-600 mb-1">监测站点</h5>
+                                <p class="text-2xl font-bold text-primary">{{ station_id }}</p>
+                                <p class="text-md text-gray-600"><span id="station-name">{{ station_name }}</span></p>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-4">
+                            <div class="info-card p-4 bg-green-50 rounded-lg border border-green-100 transition-all duration-300 hover:shadow-md">
+                                <div class="info-icon bg-success text-white w-12 h-12 rounded-full flex items-center justify-center mb-3">
+                                    <i class="fa fa-calendar fa-2x"></i>
+                                </div>
+                                <h5 class="text-sm text-gray-600 mb-1">预测时间范围</h5>
+                                <p class="text-lg font-semibold text-success">{{ prediction_results[0]['date'] }} 至 {{ prediction_results[-1]['date'] }}</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-4">
+                            <div class="info-card p-4 bg-red-50 rounded-lg border border-red-100 transition-all duration-300 hover:shadow-md">
+                                <div class="info-icon bg-{{ 'danger' if max_risk_category == '极高风险' else 'warning' }} text-white w-12 h-12 rounded-full flex items-center justify-center mb-3">
+                                    <i class="fa fa-exclamation-triangle fa-2x"></i>
+                                </div>
+                                <h5 class="text-sm text-gray-600 mb-1">最高风险日期</h5>
+                                <p class="text-lg font-semibold text-{{ 'danger' if max_risk_category == '极高风险' else 'warning' }}">{{ max_risk_date }}</p>
+                                <span class="badge {{ 'bg-danger' if max_risk_category == '极高风险' else 'bg-warning text-dark' if max_risk_category == '高风险' else 'bg-info text-dark' if max_risk_category == '中风险' else 'bg-success' }}">
+                                    {{ max_risk_category }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 预测图表 -->
+        <div id="results" class="mb-8 animate-slide-up">
+            <div class="card shadow-lg hover-scale">
+                <div class="card-header bg-gradient-to-r from-secondary to-primary text-white">
+                    <h3 class="card-title mb-0">
+                        <i class="fa fa-line-chart mr-2"></i>水位预测图表
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="position: relative; height:400px;">
+                        <img src="data:image/png;base64,{{ plot_data }}" alt="洪水预测图表" class="img-fluid rounded-lg shadow-sm">
+                    </div>
+                    <div class="chart-legend mt-4 d-flex flex-wrap gap-4 justify-center">
+                        <div class="legend-item d-flex items-center">
+                            <span class="legend-color bg-blue-500 mr-2"></span>
+                            <span>历史水位</span>
+                        </div>
+                        <div class="legend-item d-flex items-center">
+                            <span class="legend-color bg-green-500 mr-2"></span>
+                            <span>预测水位</span>
+                        </div>
+                        <div class="legend-item d-flex items-center">
+                            <span class="legend-color bg-yellow-500 mr-2"></span>
+                            <span>警戒线</span>
+                        </div>
+                        <div class="legend-item d-flex items-center">
+                            <span class="legend-color bg-red-500 mr-2"></span>
+                            <span>危险线</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 高级可视化图表区域 -->
+        <div id="advanced-visualization" class="mb-8 animate-slide-up">
+            <div class="card shadow-lg hover-scale">
+                <div class="card-header bg-gradient-to-r from-primary to-purple text-white">
+                    <h3 class="card-title mb-0">
+                        <i class="fa fa-bar-chart mr-2"></i>高级数据分析
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <!-- 水位预测趋势图表 -->
+                    <div class="mb-6">
+                        <h4 class="card-subtitle mb-3">水位趋势分析</h4>
+                        <div class="chart-container" style="position: relative; height:300px;">
+                            <canvas id="waterLevelChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <!-- 风险趋势图表 -->
+                        <div class="col-md-6 mb-4">
+                            <h4 class="card-subtitle mb-3">风险趋势分析</h4>
+                            <div class="chart-container" style="position: relative; height:250px;">
+                                <canvas id="riskTrendChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- 气候相关性图表 -->
+                        <div class="col-md-6 mb-4">
+                            <h4 class="card-subtitle mb-3">气候因素分析</h4>
+                            <div class="chart-container" style="position: relative; height:250px;">
+                                <canvas id="climateCorrelationChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 加载指示器 -->
+        <div id="loadingIndicator" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" style="display: none;">
+            <div class="bg-white p-5 rounded-lg shadow-lg text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="sr-only">加载中...</span>
+                </div>
+                <p class="mt-3">正在加载高级分析数据，请稍候...</p>
+            </div>
+        </div>
+
+        <!-- 预测表格 -->
+        <div class="mb-8 animate-fade-in">
+            <div class="card shadow-lg hover-scale">
+                <div class="card-header bg-gradient-to-r from-dark to-secondary text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="card-title mb-0">
+                            <i class="fa fa-table mr-2"></i>预测详情数据表
+                        </h3>
+                        <div class="text-sm opacity-90">共 {{ prediction_results|length }} 天数据</div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered" id="predictionTable">
+                            <thead class="table-primary sticky-top">
+                                <tr>
+                                    <th class="text-center cursor-pointer" onclick="sortTable(0)">
+                                        日期 <i class="fa fa-sort ml-1"></i>
+                                    </th>
+                                    <th class="text-center cursor-pointer" onclick="sortTable(1)">
+                                        预测水位(米) <i class="fa fa-sort ml-1"></i>
+                                    </th>
+                                    <th class="text-center cursor-pointer" onclick="sortTable(2)">
+                                        降雨量(mm) <i class="fa fa-sort ml-1"></i>
+                                    </th>
+                                    <th class="text-center cursor-pointer" onclick="sortTable(3)">
+                                        温度(°C) <i class="fa fa-sort ml-1"></i>
+                                    </th>
+                                    <th class="text-center cursor-pointer" onclick="sortTable(4)">
+                                        洪水风险 <i class="fa fa-sort ml-1"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for pred in prediction_results %}
+                                <tr class="animate-row hover:bg-blue-50 transition-colors duration-150 {{ 'table-danger' if pred['flood_risk'] == '极高风险' else 'table-warning' if pred['flood_risk'] == '高风险' else 'table-info' if pred['flood_risk'] == '中风险' else '' }}">
+                                    <td class="text-center font-medium">{{ pred['date'] }}</td>
+                                    <td class="text-center font-mono">
+                                        {{ pred['water_level'] }}
+                                    </td>
+                                    <td class="text-center font-mono">{{ pred['rainfall'] }}</td>
+                                    <td class="text-center font-mono">{{ pred['temperature'] }}</td>
+                                    <td class="text-center">
+                                        <span class="badge {{ 'bg-danger' if pred['flood_risk'] == '极高风险' else 'bg-warning text-dark' if pred['flood_risk'] == '高风险' else 'bg-info text-dark' if pred['flood_risk'] == '中风险' else 'bg-success' }}">
+                                            {{ pred['flood_risk'] }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 风险总结 -->
+        <div id="summary" class="mb-8 animate-slide-up">
+            <div class="card shadow-lg hover-scale">
+                <div class="card-header bg-gradient-to-r from-warning to-danger text-white">
+                    <h3 class="card-title mb-0">
+                        <i class="fa fa-exclamation-triangle mr-2"></i>风险总结与预警
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <!-- 风险统计 -->
+                        <div class="col-md-6 mb-4">
+                            <div class="card shadow-sm h-100">
+                                <div class="card-body">
+                                    <h4 class="card-title mb-4">风险等级分布</h4>
+                                    <div class="chart-container" style="position: relative; height:250px;">
+                                        <canvas id="riskChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 风险提示 -->
+                        <div class="col-md-6 mb-4">
+                            <div class="card shadow-sm h-100">
+                                <div class="card-body">
+                                    <h4 class="card-title mb-4">风险预警信息</h4>
+                                    {% if max_risk_category == '极高风险' %}
+                                    <div class="alert alert-danger border-l-4 border-danger">
+                                        <h4 class="alert-heading"><i class="fa fa-exclamation-triangle"></i> 紧急预警</h4>
+                                        <p>预测显示在 {{ max_risk_date }} 水位将达到 {{ max_risk_level }} 米，属于极高风险等级。</p>
+                                        <hr>
+                                        <p class="mb-0">建议立即启动防洪应急预案，疏散低洼地区人员，做好防洪准备工作。</p>
+                                    </div>
+                                    {% elif max_risk_category == '高风险' %}
+                                    <div class="alert alert-warning border-l-4 border-warning">
+                                        <h4 class="alert-heading"><i class="fa fa-warning"></i> 洪水预警</h4>
+                                        <p>预测显示在 {{ max_risk_date }} 水位将达到 {{ max_risk_level }} 米，属于高风险等级。</p>
+                                        <hr>
+                                        <p class="mb-0">建议加强堤防巡查，准备防洪物资，关注天气预报，做好应对准备。</p>
+                                    </div>
+                                    {% elif max_risk_category == '中风险' %}
+                                    <div class="alert alert-info border-l-4 border-info">
+                                        <h4 class="alert-heading"><i class="fa fa-info-circle"></i> 注意防范</h4>
+                                        <p>预测显示在 {{ max_risk_date }} 水位将达到 {{ max_risk_level }} 米，属于中风险等级。</p>
+                                        <hr>
+                                        <p class="mb-0">建议关注天气变化和水位动态，做好必要的防范措施。</p>
+                                    </div>
+                                    {% else %}
+                                    <div class="alert alert-success border-l-4 border-success">
+                                        <h4 class="alert-heading"><i class="fa fa-check-circle"></i> 风险较低</h4>
+                                        <p>预测显示未来水位均在安全范围内，洪水风险较低。</p>
+                                        <hr>
+                                        <p class="mb-0">建议保持关注，继续做好日常监测工作。</p>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 风险统计卡片 -->
+                    <div class="mt-6">
+                        <h4 class="mb-4">风险天数统计</h4>
+                        <div class="row g-3">
+                            <div class="col-6 col-md-3">
+                            <div class="risk-stat-box bg-success/10 p-3 rounded-lg border border-success/20 transition-all duration-300 hover:shadow-md">
+                                <div class="text-sm text-gray-500">低风险</div>
+                                <div class="text-3xl font-bold text-primary font-mono p-2 bg-white/50 rounded" data-value="{{ risk_counts['低风险'] }}">{{ risk_counts['低风险'] }}</div>
+                                <div class="text-xs text-gray-400">天</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="risk-stat-box bg-info/10 p-3 rounded-lg border border-info/20 transition-all duration-300 hover:shadow-md">
+                                <div class="text-sm text-gray-500">中风险</div>
+                                <div class="text-3xl font-bold text-primary font-mono p-2 bg-white/50 rounded" data-value="{{ risk_counts['中风险'] }}">{{ risk_counts['中风险'] }}</div>
+                                <div class="text-xs text-gray-400">天</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="risk-stat-box bg-warning/10 p-3 rounded-lg border border-warning/20 transition-all duration-300 hover:shadow-md">
+                                <div class="text-sm text-gray-500">高风险</div>
+                                <div class="text-3xl font-bold text-primary font-mono p-2 bg-white/50 rounded" data-value="{{ risk_counts['高风险'] }}">{{ risk_counts['高风险'] }}</div>
+                                <div class="text-xs text-gray-400">天</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="risk-stat-box bg-danger/10 p-3 rounded-lg border border-danger/20 transition-all duration-300 hover:shadow-md">
+                                <div class="text-sm text-gray-500">极高风险</div>
+                                <div class="text-3xl font-bold text-primary font-mono p-2 bg-white/50 rounded" data-value="{{ risk_counts['极高风险'] }}">{{ risk_counts['极高风险'] }}</div>
+                                <div class="text-xs text-gray-400">天</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 预测说明 -->
+        <div class="mb-8 animate-fade-in">
+            <div class="card shadow-lg hover-scale">
+                <div class="card-header bg-gradient-to-r from-primary-dark to-dark text-white">
+                    <h3 class="card-title mb-0">
+                        <i class="fa fa-info-circle mr-2"></i>预测说明
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled space-y-3">
+                        <li class="flex items-start">
+                            <div class="mt-1 mr-3 text-primary"><i class="fa fa-cogs fa-lg"></i></div>
+                            <div>
+                                <strong>技术方法:</strong> 本预测基于TimeReasoner时序推理框架，结合历史数据和气象因素生成
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <div class="mt-1 mr-3 text-primary"><i class="fa fa-lightbulb-o fa-lg"></i></div>
+                            <div>
+                                <strong>数据参考:</strong> 预测结果仅供参考，实际情况可能受到多种因素影响而变化
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <div class="mt-1 mr-3 text-primary"><i class="fa fa-link fa-lg"></i></div>
+                            <div>
+                                <strong>综合判断:</strong> 建议结合官方气象部门和水文站的实时监测数据进行综合判断
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <div class="mt-1 mr-3 text-primary"><i class="fa fa-exclamation-circle fa-lg"></i></div>
+                            <div>
+                                <strong>特殊情况:</strong> 如遇强降雨等极端天气，预测准确性可能降低，请及时关注最新预警信息
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="text-center mb-10 animate-slide-up">
+            <a href="/" class="btn btn-primary btn-lg px-6 py-3 rounded-full shadow-md transition-all duration-300 hover:shadow-lg hover:scale-105">
+                <i class="fa fa-refresh mr-2"></i> 进行新的预测
+            </a>
+            <button onclick="downloadCSV()" id="downloadCSVBtn" class="btn btn-success btn-lg px-6 py-3 rounded-full shadow-md transition-all duration-300 hover:shadow-lg hover:scale-105 ms-4">
+                <i class="fa fa-download mr-2"></i> 下载预测数据
+            </button>
+        </div>
+    </div>
+
+
+
+    <!-- 引入Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- 引入Chart.js库，用于高级可视化图表 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入自定义脚本 -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <!-- 引入预测请求处理脚本 -->
+    <script src="/static/script.js"></script>
+    <!-- 全屏功能脚本 -->
+    <script src="{{ url_for('static', filename='js/fullscreen.js') }}"></script>
+    <!-- 引入高级可视化功能脚本 -->
+    <script src="{{ url_for('static', filename='advanced-visualization.js') }}"></script>
+    
+    <!-- 站点信息脚本 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 获取并显示当前站点名称
+            fetch('/api/stations')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const stationId = '{{ station_id }}';
+                        if (data.stations[stationId]) {
+                            document.getElementById('station-name').textContent = data.stations[stationId];
+                        }
+                    }
+                })
+                .catch(error => console.error('获取站点信息失败:', error));
+        });
+    </script>
+    
+    <!-- 页面脚本 -->
+    <script>
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化风险分布图表
+            initRiskChart();
+            
+            // 初始化返回顶部按钮
+            initBackToTopButton();
+            
+            // 初始化数据动画
+            initDataAnimations();
+            
+            // 隐藏加载动画
+            setTimeout(() => {
+                document.querySelector('.page-loader').classList.add('hidden');
+            }, 600);
+        });
+        
+        // 初始化风险图表
+        function initRiskChart() {
+            const ctx = document.getElementById('riskChart').getContext('2d');
+            const riskData = JSON.parse('{{ risk_counts | tojson | safe }}');
+            
+            // 设置颜色映射
+            const riskColors = {
+                '低风险': 'rgba(25, 135, 84, 0.7)',
+                '中风险': 'rgba(13, 110, 253, 0.7)',
+                '高风险': 'rgba(255, 193, 7, 0.7)',
+                '极高风险': 'rgba(220, 53, 69, 0.7)'
+            };
+            
+            // 准备图表数据
+            const labels = Object.keys(riskData);
+            const data = Object.values(riskData);
+            const backgroundColor = labels.map(label => riskColors[label] || 'rgba(153, 102, 255, 0.6)');
+            const borderColor = labels.map(label => riskColors[label].replace('0.7', '1') || 'rgba(153, 102, 255, 1)');
+            
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: backgroundColor,
+                        borderColor: borderColor,
+                        borderWidth: 2,
+                        hoverOffset: 15
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    size: 14
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = Math.round((value / total) * 100);
+                                    return `${label}: ${percentage}% (${value}天)`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateScale: true,
+                        animateRotate: true,
+                        duration: 2000
+                    },
+                    cutout: '60%'
+                }
+            });
+        }
+        
+        // 初始化返回顶部按钮
+        function initBackToTopButton() {
+            const backToTopButton = document.getElementById('backToTop');
+            
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 300) {
+                    backToTopButton.style.opacity = '1';
+                    backToTopButton.style.visibility = 'visible';
+                } else {
+                    backToTopButton.style.opacity = '0';
+                    backToTopButton.style.visibility = 'hidden';
+                }
+            });
+            
+            backToTopButton.addEventListener('click', () => {
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+            });
+        }
+        
+        // 初始化数据动画
+        function initDataAnimations() {
+            // 数字增长动画
+            const statValues = document.querySelectorAll('[data-value]');
+            
+            const animateValue = (element, start, end, duration) => {
+                let startTimestamp = null;
+                const step = (timestamp) => {
+                    if (!startTimestamp) startTimestamp = timestamp;
+                    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                    const value = Math.floor(progress * (end - start) + start);
+                    element.textContent = value;
+                    if (progress < 1) {
+                        window.requestAnimationFrame(step);
+                    }
+                };
+                window.requestAnimationFrame(step);
+            };
+            
+            // 监听元素进入视口
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const element = entry.target;
+                        const value = parseInt(element.getAttribute('data-value'));
+                        animateValue(element, 0, value, 2000);
+                        observer.unobserve(element);
+                    }
+                });
+            }, { threshold: 0.5 });
+            
+            statValues.forEach(value => {
+                observer.observe(value);
+            });
+        }
+        
+        // 表格排序功能
+        function sortTable(columnIndex) {
+            const table = document.getElementById('predictionTable');
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            
+            // 确定排序方向
+            const isAscending = table.getAttribute(`data-sort-${columnIndex}`) !== 'desc';
+            
+            // 显示排序动画
+            tbody.style.opacity = '0.6';
+            
+            // 排序行
+            rows.sort((a, b) => {
+                const aVal = a.cells[columnIndex].textContent.trim();
+                const bVal = b.cells[columnIndex].textContent.trim();
+                
+                // 对于数值列
+                if (columnIndex === 1 || columnIndex === 2 || columnIndex === 3) {
+                    const aNum = parseFloat(aVal);
+                    const bNum = parseFloat(bVal);
+                    return isAscending ? aNum - bNum : bNum - aNum;
+                }
+                
+                // 对于风险等级，使用自定义排序
+                if (columnIndex === 4) {
+                    const riskOrder = {
+                        '低风险': 1,
+                        '中风险': 2,
+                        '高风险': 3,
+                        '极高风险': 4
+                    };
+                    const aRisk = riskOrder[aVal] || 0;
+                    const bRisk = riskOrder[bVal] || 0;
+                    return isAscending ? aRisk - bRisk : bRisk - aRisk;
+                }
+                
+                // 默认按字符串排序
+                return isAscending ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+            });
+            
+            // 更新表格
+            setTimeout(() => {
+                rows.forEach(row => tbody.appendChild(row));
+                tbody.style.opacity = '1';
+                
+                // 更新排序方向
+                table.setAttribute(`data-sort-${columnIndex}`, isAscending ? 'desc' : 'asc');
+                
+                // 更新排序图标
+                const headers = table.querySelectorAll('thead th i');
+                headers.forEach((icon, idx) => {
+                    if (idx === columnIndex) {
+                        icon.className = `fa fa-sort-${isAscending ? 'desc' : 'asc'} ml-1`;
+                    } else {
+                        icon.className = 'fa fa-sort ml-1';
+                    }
+                });
+            }, 300);
+        }
+        
+        // 下载CSV数据功能
+        function downloadCSV() {
+            var downloadBtn = document.getElementById('downloadCSVBtn');
+            var originalText = downloadBtn.innerHTML;
+            
+            // 显示加载状态
+            downloadBtn.disabled = true;
+            downloadBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i> 准备下载...';
+            
+            // 延迟执行下载操作，模拟处理过程
+            setTimeout(function() {
+                try {
+                    // 使用数组存储CSV行，然后再连接，避免字符串拼接问题
+                    var csvRows = [];
+                    
+                    // 处理表头，确保中文能正常显示
+                    csvRows.push('日期,预测水位(米),降雨量(mm),温度(°C),洪水风险');
+                    
+                    // 在服务端生成JSON格式的数据，避免引号处理问题
+                    var predictionData = JSON.parse('{{ prediction_results | tojson | safe }}');
+                    
+                    // 循环处理数据
+                    for (var i = 0; i < predictionData.length; i++) {
+                        var pred = predictionData[i];
+                        // 手动处理引号转义，确保CSV格式正确
+                        var date = pred.date.replace(/"/g, '""');
+                        var floodRisk = pred.flood_risk.replace(/"/g, '""');
+                        csvRows.push('"' + date + '",' + pred.water_level + ',' + pred.rainfall + ',' + pred.temperature + ',"' + floodRisk + '"');
+                    }
+                    
+                    var csvContent = csvRows.join('\n');
+                    
+                    // 使用Blob来创建文件，更好地支持中文和特殊字符
+                    var blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+                    var link = document.createElement('a');
+                    
+                    // 检查浏览器兼容性
+                    if (link.download !== undefined) {
+                        var url = URL.createObjectURL(blob);
+                        link.setAttribute('href', url);
+                        // 使用更安全的方式处理文件名中的模板变量
+                        var fileName = '洪水预测结果_站点{{ station_id }}_{{ prediction_results[0].date }}.csv';
+                        link.setAttribute('download', fileName);
+                        document.body.appendChild(link);
+                        
+                        // 触发下载
+                        link.click();
+                        
+                        // 清理
+                        document.body.removeChild(link);
+                        URL.revokeObjectURL(url); // 释放URL对象
+                    }
+                } catch (error) {
+                    console.error('导出CSV文件时出错:', error);
+                    alert('导出CSV文件时出错，请重试。');
+                }
+                
+                // 恢复按钮状态
+                downloadBtn.innerHTML = originalText;
+                downloadBtn.disabled = false;
+                
+                // 显示成功通知
+                if (window.FloodPredictionSystem && typeof FloodPredictionSystem.showNotification === 'function') {
+                    FloodPredictionSystem.showNotification('CSV文件下载成功', 'success');
+                } else if (typeof showNotification === 'function') {
+                    showNotification('CSV文件下载成功', 'success');
+                } else {
+                    console.log('CSV文件下载成功');
+                }
+            }, 800);
+        }
+    </script>
+    
+    <script>
+        // 设置全局变量，使JavaScript能够获取站点ID
+        // 从Flask模板变量获取站点ID并设置为全局变量
+        window.stationId = '{{ station_id }}';
+    </script>
+    
+</body>
+</html>
